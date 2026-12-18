@@ -4,7 +4,6 @@ import com.example.gym.dao.TraineeDao;
 import com.example.gym.model.Trainee;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
@@ -12,16 +11,11 @@ import java.util.Optional;
 @Service
 public class TraineeService {
     private static final Logger log = LoggerFactory.getLogger(TraineeService.class);
-    private TraineeDao traineeDao;
-    private CredentialsGenerator generator;
+    private final TraineeDao traineeDao;
+    private final CredentialsGenerator generator;
 
-    @Autowired
-    public void setTraineeDao(TraineeDao traineeDao) {
+    public TraineeService(TraineeDao traineeDao, CredentialsGenerator generator) {
         this.traineeDao = traineeDao;
-    }
-
-    @Autowired
-    public void setGenerator(CredentialsGenerator generator) {
         this.generator = generator;
     }
 

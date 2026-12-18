@@ -3,7 +3,6 @@ package com.example.gym.service;
 import com.example.gym.dao.TraineeDao;
 import com.example.gym.dao.TrainerDao;
 import com.example.gym.model.User;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
@@ -16,16 +15,11 @@ public class CredentialsGenerator {
     private static final String CHARS =
             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private final SecureRandom random = new SecureRandom();
-    private TraineeDao traineeDao;
-    private TrainerDao trainerDao;
+    private final TraineeDao traineeDao;
+    private final TrainerDao trainerDao;
 
-    @Autowired
-    public void setTraineeDao(TraineeDao traineeDao) {
+    public CredentialsGenerator(TraineeDao traineeDao, TrainerDao trainerDao) {
         this.traineeDao = traineeDao;
-    }
-
-    @Autowired
-    public void setTrainerDao(TrainerDao trainerDao) {
         this.trainerDao = trainerDao;
     }
 

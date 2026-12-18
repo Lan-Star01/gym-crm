@@ -14,8 +14,7 @@ class TraineeDaoTest {
 
     @BeforeEach
     void setUp() {
-        dao = new TraineeDao();
-        dao.setStorage(new HashMap<>());
+        dao = new TraineeDao(new HashMap<>());
     }
 
     @Test
@@ -53,6 +52,12 @@ class TraineeDaoTest {
     void deleteRemovesTrainee() {
         Trainee saved = dao.create(new Trainee());
         dao.delete(saved.getUserId());
+        assertTrue(dao.findAll().isEmpty());
+    }
+
+    @Test
+    void deleteDoesNothingWhenTraineeIsMissing() {
+        dao.delete(99L);
         assertTrue(dao.findAll().isEmpty());
     }
 }

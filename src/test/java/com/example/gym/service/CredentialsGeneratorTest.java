@@ -25,9 +25,7 @@ class CredentialsGeneratorTest {
 
     @BeforeEach
     void setUp() {
-        generator = new CredentialsGenerator();
-        generator.setTraineeDao(traineeDao);
-        generator.setTrainerDao(trainerDao);
+        generator = new CredentialsGenerator(traineeDao, trainerDao);
     }
 
     @Test

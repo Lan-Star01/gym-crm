@@ -3,7 +3,6 @@ package com.example.gym.dao;
 import com.example.gym.model.Trainee;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 import java.util.*;
@@ -11,14 +10,13 @@ import java.util.*;
 @Repository
 public class TraineeDao {
     private static final Logger log = LoggerFactory.getLogger(TraineeDao.class);
-    private Map<Long, Trainee> storage;
+    private final Map<Long, Trainee> storage;
 
-    @Autowired
-    public void setStorage(Map<Long, Trainee> traineeStorage) {
+    public TraineeDao(Map<Long, Trainee> traineeStorage) {
         this.storage = traineeStorage;
     }
 
-    public Trainee create(Trainee trainee) {
+    public synchronized Trainee create(Trainee trainee) {
         long id = storage.keySet().stream().mapToLong(Long::longValue).max().orElse(0) + 1;
         trainee.setUserId(id);
         storage.put(id, trainee);
@@ -48,4 +46,5 @@ public class TraineeDao {
     public List<Trainee> findAll() {
         return new ArrayList<>(storage.values());
     }
+
 }
