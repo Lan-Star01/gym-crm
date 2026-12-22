@@ -4,6 +4,8 @@
             <pattern>%d{HH:mm:ss} %-5level %logger{20} - %msg%n</pattern>
         </encoder>
     </appender>
+    <logger name="com.example.gym" level="DEBUG"/>
+    <logger name="org.hibernate.SQL" level="DEBUG"/>
     <root level="INFO">
         <appender-ref ref="STDOUT"/>
     </root>
