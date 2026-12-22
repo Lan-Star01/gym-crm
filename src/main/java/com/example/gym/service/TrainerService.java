@@ -62,6 +62,7 @@ public class TrainerService {
 
     @Transactional(readOnly = true)
     public Trainer authenticate(String username, String password) {
+        log.debug("Authenticating trainer {}", username);
         return trainerDao.findByUsername(username)
                 .filter(trainer -> trainer.getUser().getPassword().equals(password))
                 .orElseThrow(() -> {
@@ -114,6 +115,7 @@ public class TrainerService {
                                        LocalDate toDate, String traineeName) {
         Validation.requireValidPeriod(fromDate, toDate);
         authenticate(username, password);
+        log.debug("Searching trainings of trainer {} from {} to {}", username, fromDate, toDate);
         return trainingDao.findByTrainer(username, fromDate, toDate, Validation.blankToNull(traineeName));
     }
 }

@@ -16,13 +16,12 @@ public class Main {
 
             Trainer trainer = facade.registerTrainer("Mike", "Brown", "yoga");
             String trainerUser = trainer.getUser().getUsername();
-            String trainerPass = trainer.getUser().getPassword();
-            System.out.println("Trainer: " + trainerUser + " / " + trainerPass);
+            System.out.println("Trainer created: " + trainerUser);
 
             Trainee trainee = facade.registerTrainee("Anna", "Lee", LocalDate.of(1995, 5, 10), "Main Street 1");
             String traineeUser = trainee.getUser().getUsername();
             String traineePass = trainee.getUser().getPassword();
-            System.out.println("Trainee: " + traineeUser + " / " + traineePass);
+            System.out.println("Trainer created: " + trainerUser);
 
             System.out.println("Login ok: " + facade.matchTraineeCredentials(traineeUser, traineePass));
             System.out.println("Login with wrong password: " + facade.matchTraineeCredentials(traineeUser, "wrong"));
