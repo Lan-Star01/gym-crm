@@ -2,13 +2,9 @@ package com.example.gym.service;
 
 import com.example.gym.dao.TraineeDao;
 import com.example.gym.dao.TrainerDao;
-import com.example.gym.model.User;
 import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @Component
 public class CredentialsGenerator {
@@ -25,16 +21,9 @@ public class CredentialsGenerator {
 
     public String generateUsername(String firstName, String lastName) {
         String base = firstName + "." + lastName;
-
-        Set<String> taken = Stream.concat(
-                        traineeDao.findAll().stream(),
-                        trainerDao.findAll().stream())
-                .map(User::getUsername)
-                .collect(Collectors.toSet());
-
         String username = base;
         int number = 1;
-        while (taken.contains(username)) {
+        while (traineeDao.existsByUsername(username) || trainerDao.existsByUsername(username)) {
             username = base + number;
             number++;
         }

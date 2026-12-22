@@ -1,40 +1,39 @@
 package com.example.gym;
 
 import com.example.gym.config.AppConfig;
+import com.example.gym.entity.Trainee;
+import com.example.gym.entity.Trainer;
 import com.example.gym.facade.GymFacade;
-import com.example.gym.model.Trainee;
-import com.example.gym.model.Trainer;
-import com.example.gym.model.TrainingType;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
-import javax.sql.DataSource;
+import java.time.LocalDate;
+import java.util.List;
 
 public class Main {
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
         try (var context = new AnnotationConfigApplicationContext(AppConfig.class)) {
-//            GymFacade facade = context.getBean(GymFacade.class);
-//
-//            Trainee trainee = new Trainee();
-//            trainee.setFirstName("Anna");
-//            trainee.setLastName("Lee");
-//            trainee = facade.createTrainee(trainee);
-//            System.out.println("Created: " + trainee.getUsername() + " / " + trainee.getPassword());
-//
-//            System.out.println("Selected: " + facade.selectTrainee(1L).orElseThrow().getUsername());
-//
-//            Trainer trainer = new Trainer();
-//            trainer.setFirstName("Mike");
-//            trainer.setLastName("Brown");
-//            trainer.setSpecialization(new TrainingType("yoga"));
-//            trainer = facade.createTrainer(trainer);
-//            System.out.println("Created: " + trainer.getUsername() + " / " + trainer.getPassword());
-//
-//            facade.deleteTrainee(trainee.getUserId());
-//            System.out.println("Trainee still exists? " + facade.selectTrainee(trainee.getUserId()).isPresent());
-            DataSource dataSource = context.getBean(DataSource.class);
-            try (var connection = dataSource.getConnection()) {
-                System.out.println("Database connected: " + connection.isValid(2));
-            }
+            GymFacade facade = context.getBean(GymFacade.class);
+
+            Trainer trainer = facade.registerTrainer("Mike", "Brown", "yoga");
+            String trainerUser = trainer.getUser().getUsername();
+            String trainerPass = trainer.getUser().getPassword();
+            System.out.println("Trainer: " + trainerUser + " / " + trainerPass);
+
+            Trainee trainee = facade.registerTrainee("Anna", "Lee", LocalDate.of(1995, 5, 10), "Main Street 1");
+            String traineeUser = trainee.getUser().getUsername();
+            String traineePass = trainee.getUser().getPassword();
+            System.out.println("Trainee: " + traineeUser + " / " + traineePass);
+
+            System.out.println("Login ok: " + facade.matchTraineeCredentials(traineeUser, traineePass));
+            System.out.println("Login with wrong password: " + facade.matchTraineeCredentials(traineeUser, "wrong"));
+
+            facade.updateTraineeTrainers(traineeUser, traineePass, List.of(trainerUser));
+            facade.addTraining(traineeUser, traineePass, trainerUser, "Morning Yoga", LocalDate.now(), "yoga", 60);
+            System.out.println("Trainee trainings: "
+                    + facade.getTraineeTrainings(traineeUser, traineePass, null, null, null, null).size());
+
+            facade.deleteTrainee(traineeUser, traineePass);
+            System.out.println("Login after delete: " + facade.matchTraineeCredentials(traineeUser, traineePass));
         }
     }
 }
