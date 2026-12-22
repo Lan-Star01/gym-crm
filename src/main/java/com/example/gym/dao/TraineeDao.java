@@ -1,50 +1,53 @@
 package com.example.gym.dao;
 
-import com.example.gym.model.Trainee;
+import com.example.gym.entity.Trainee;
+import org.hibernate.SessionFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Repository;
 
-import java.util.*;
+import java.util.Optional;
 
 @Repository
 public class TraineeDao {
     private static final Logger log = LoggerFactory.getLogger(TraineeDao.class);
-    private final Map<Long, Trainee> storage;
+    private final SessionFactory sessionFactory;
 
-    public TraineeDao(Map<Long, Trainee> traineeStorage) {
-        this.storage = traineeStorage;
+    public TraineeDao(SessionFactory sessionFactory) {
+        this.sessionFactory = sessionFactory;
     }
 
-    public synchronized Trainee create(Trainee trainee) {
-        long id = storage.keySet().stream().mapToLong(Long::longValue).max().orElse(0) + 1;
-        trainee.setUserId(id);
-        storage.put(id, trainee);
-        log.info("Created trainee {}", id);
+    public Trainee save(Trainee trainee) {
+        sessionFactory.getCurrentSession().persist(trainee);
+        log.info("Saved trainee {}", trainee.getUser().getUsername());
         return trainee;
     }
 
     public Trainee update(Trainee trainee) {
-        if (!storage.containsKey(trainee.getUserId())) {
-            throw new NoSuchElementException("Trainee not found: " + trainee.getUserId());
-        }
-        storage.put(trainee.getUserId(), trainee);
-        log.info("Updated trainee {}", trainee.getUserId());
-        return trainee;
+        Trainee merged = sessionFactory.getCurrentSession().merge(trainee);
+        log.info("Updated trainee {}", merged.getUser().getUsername());
+        return merged;
     }
 
-    public void delete(Long id) {
-        if (storage.remove(id) != null) {
-            log.info("Deleted trainee {}", id);
-        }
+    public void delete(Trainee trainee) {
+        sessionFactory.getCurrentSession().remove(trainee);
+        log.info("Deleted trainee {}", trainee.getUser().getUsername());
     }
 
-    public Optional<Trainee> findById(Long id) {
-        return Optional.ofNullable(storage.get(id));
+    public Optional<Trainee> findByUsername(String username) {
+        return sessionFactory.getCurrentSession()
+                .createSelectionQuery(
+                        "select t from Trainee t join fetch t.user u where u.username = :username",
+                        Trainee.class)
+                .setParameter("username", username)
+                .uniqueResultOptional();
     }
 
-    public List<Trainee> findAll() {
-        return new ArrayList<>(storage.values());
+    public boolean existsByUsername(String username) {
+        Long count = sessionFactory.getCurrentSession()
+                .createSelectionQuery("select count(t) from Trainee t where t.user.username = :username", Long.class)
+                .setParameter("username", username)
+                .getSingleResult();
+        return count > 0;
     }
-
 }
