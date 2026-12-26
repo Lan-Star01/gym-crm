@@ -1,0 +1,6 @@
+package com.example.gym.dto;
+
+import jakarta.validation.constraints.NotNull;
+
+public record ActivationRequest(@NotNull Boolean isActive) {
+}
