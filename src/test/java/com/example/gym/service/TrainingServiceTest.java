@@ -6,6 +6,7 @@ import com.example.gym.entity.Trainee;
 import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
 import com.example.gym.entity.TrainingType;
+import com.example.gym.exception.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -13,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,18 +35,18 @@ class TrainingServiceTest {
     private TrainingService service;
 
     @Test
-    void addTrainingSavesTrainingWithAllFields() {
+    void addTrainingTakesTrainingTypeFromTrainerSpecialization() {
         Trainee trainee = new Trainee();
-        Trainer trainer = new Trainer();
         TrainingType yoga = new TrainingType();
         yoga.setName("yoga");
+        Trainer trainer = new Trainer();
+        trainer.setSpecialization(yoga);
         LocalDate date = LocalDate.of(2026, 12, 1);
         when(traineeService.authenticate("anna", "secret")).thenReturn(trainee);
         when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(trainer));
-        when(trainingDao.findTrainingType("yoga")).thenReturn(Optional.of(yoga));
         when(trainingDao.save(any(Training.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Training training = service.addTraining("anna", "secret", "mike", "Morning Yoga", date, "yoga", 60);
+        Training training = service.addTraining("anna", "secret", "mike", "Morning Yoga", date, 60);
 
         assertSame(trainee, training.getTrainee());
         assertSame(trainer, training.getTrainer());
@@ -59,19 +61,9 @@ class TrainingServiceTest {
         when(traineeService.authenticate("anna", "secret")).thenReturn(new Trainee());
         when(trainerDao.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () ->
-                service.addTraining("anna", "secret", "ghost", "Yoga", LocalDate.now(), "yoga", 60));
+        assertThrows(NotFoundException.class, () ->
+                service.addTraining("anna", "secret", "ghost", "Yoga", LocalDate.now(), 60));
         verify(trainingDao, never()).save(any());
-    }
-
-    @Test
-    void addTrainingRejectsUnknownTrainingType() {
-        when(traineeService.authenticate("anna", "secret")).thenReturn(new Trainee());
-        when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(new Trainer()));
-        when(trainingDao.findTrainingType("boxing")).thenReturn(Optional.empty());
-
-        assertThrows(IllegalArgumentException.class, () ->
-                service.addTraining("anna", "secret", "mike", "Boxing", LocalDate.now(), "boxing", 60));
     }
 
     @Test
@@ -79,11 +71,21 @@ class TrainingServiceTest {
         LocalDate date = LocalDate.now();
 
         assertThrows(IllegalArgumentException.class, () ->
-                service.addTraining("anna", "secret", "mike", " ", date, "yoga", 60));
+                service.addTraining("anna", "secret", "mike", " ", date, 60));
         assertThrows(IllegalArgumentException.class, () ->
-                service.addTraining("anna", "secret", "mike", "Yoga", null, "yoga", 60));
+                service.addTraining("anna", "secret", "mike", "Yoga", null, 60));
         assertThrows(IllegalArgumentException.class, () ->
-                service.addTraining("anna", "secret", "mike", "Yoga", date, "yoga", 0));
+                service.addTraining("anna", "secret", " ", "Yoga", date, 60));
+        assertThrows(IllegalArgumentException.class, () ->
+                service.addTraining("anna", "secret", "mike", "Yoga", date, 0));
         verify(trainingDao, never()).save(any());
+    }
+
+    @Test
+    void getTrainingTypesReturnsAllTypes() {
+        List<TrainingType> types = List.of(new TrainingType(), new TrainingType());
+        when(trainingDao.findAllTrainingTypes()).thenReturn(types);
+
+        assertEquals(types, service.getTrainingTypes());
     }
 }

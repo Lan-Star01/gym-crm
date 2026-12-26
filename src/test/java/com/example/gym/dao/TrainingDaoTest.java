@@ -1,6 +1,5 @@
 package com.example.gym.dao;
 
-import com.example.gym.config.AppConfig;
 import com.example.gym.entity.Trainee;
 import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
@@ -9,8 +8,8 @@ import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -18,7 +17,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringJUnitConfig(AppConfig.class)
+@SpringBootTest
 @TestPropertySource(properties = {
         "db.url=jdbc:h2:mem:gymtest;DB_CLOSE_DELAY=-1",
         "db.username=sa",
@@ -187,5 +186,10 @@ class TrainingDaoTest {
 
         assertEquals(1, dao.findByTrainer("dao.training.trainer", null, null, "STUDENT").size());
         assertEquals(0, dao.findByTrainer("dao.training.trainer", null, null, "Nobody").size());
+    }
+
+    @Test
+    void findAllTrainingTypesReturnsTheFiveConstantTypes() {
+        assertEquals(5, dao.findAllTrainingTypes().size());
     }
 }

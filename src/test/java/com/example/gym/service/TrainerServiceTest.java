@@ -6,6 +6,8 @@ import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
 import com.example.gym.entity.TrainingType;
 import com.example.gym.entity.User;
+import com.example.gym.exception.AuthenticationFailedException;
+import com.example.gym.exception.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -20,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -29,14 +32,15 @@ class TrainerServiceTest {
     @Mock
     private TrainingDao trainingDao;
     @Mock
+    private UserService userService;
+    @Mock
     private CredentialsGenerator generator;
     @InjectMocks
     private TrainerService service;
 
-    private Trainer trainer(String username, String password) {
+    private Trainer trainer(String username) {
         User user = new User();
         user.setUsername(username);
-        user.setPassword(password);
         user.setActive(true);
         Trainer trainer = new Trainer();
         trainer.setUser(user);
@@ -74,69 +78,60 @@ class TrainerServiceTest {
     }
 
     @Test
-    void matchCredentialsIsTrueOnlyForCorrectPassword() {
-        when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(trainer("mike", "secret")));
+    void authenticateReturnsTrainerForValidCredentials() {
+        Trainer trainer = trainer("mike");
+        when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(trainer));
 
-        assertTrue(service.matchCredentials("mike", "secret"));
-        assertFalse(service.matchCredentials("mike", "wrong"));
+        assertSame(trainer, service.authenticate("mike", "secret"));
+        verify(userService).authenticate("mike", "secret");
     }
 
     @Test
-    void authenticateRejectsWrongPassword() {
-        when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(trainer("mike", "secret")));
+    void authenticateRejectsInvalidCredentials() {
+        when(userService.authenticate("mike", "wrong")).thenThrow(new AuthenticationFailedException("Invalid"));
 
-        assertThrows(SecurityException.class, () -> service.authenticate("mike", "wrong"));
+        assertThrows(AuthenticationFailedException.class, () -> service.authenticate("mike", "wrong"));
+        verifyNoInteractions(trainerDao);
     }
 
     @Test
-    void getProfileReturnsTrainerAfterLogin() {
-        Trainer trainer = trainer("mike", "secret");
+    void authenticateFailsWhenUserIsNotATrainer() {
+        when(trainerDao.findByUsername("john")).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.authenticate("john", "secret"));
+    }
+
+    @Test
+    void getProfileReturnsTrainer() {
+        Trainer trainer = trainer("mike");
         when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(trainer));
 
         assertSame(trainer, service.getProfile("mike", "secret"));
     }
 
     @Test
-    void changePasswordStoresNewPassword() {
-        Trainer trainer = trainer("mike", "secret");
-        when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(trainer));
-
-        service.changePassword("mike", "secret", "newSecret");
-
-        assertEquals("newSecret", trainer.getUser().getPassword());
-    }
-
-    @Test
-    void updateChangesNames() {
-        Trainer trainer = trainer("mike", "secret");
+    void updateChangesNamesAndActiveFlag() {
+        Trainer trainer = trainer("mike");
         when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(trainer));
         when(trainerDao.update(trainer)).thenReturn(trainer);
 
-        Trainer updated = service.update("mike", "secret", "Michael", "Black");
+        Trainer updated = service.update("mike", "secret", "Michael", "Black", false);
 
         assertEquals("Michael", updated.getUser().getFirstName());
         assertEquals("Black", updated.getUser().getLastName());
+        assertFalse(updated.getUser().isActive());
     }
 
     @Test
     void updateRequiresLastName() {
-        assertThrows(IllegalArgumentException.class, () -> service.update("mike", "secret", "Michael", ""));
-    }
-
-    @Test
-    void toggleActiveSwitchesStateOnEveryCall() {
-        Trainer trainer = trainer("mike", "secret");
-        when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(trainer));
-
-        assertFalse(service.toggleActive("mike", "secret"));
-        assertTrue(service.toggleActive("mike", "secret"));
+        assertThrows(IllegalArgumentException.class, () -> service.update("mike", "secret", "Michael", "", true));
     }
 
     @Test
     void getTrainingsPassesCriteriaToDao() {
         LocalDate from = LocalDate.of(2026, 12, 1);
         LocalDate to = LocalDate.of(2026, 12, 31);
-        when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(trainer("mike", "secret")));
+        when(trainerDao.findByUsername("mike")).thenReturn(Optional.of(trainer("mike")));
         when(trainingDao.findByTrainer("mike", from, to, "Anna")).thenReturn(List.of(new Training()));
 
         assertEquals(1, service.getTrainings("mike", "secret", from, to, "Anna").size());

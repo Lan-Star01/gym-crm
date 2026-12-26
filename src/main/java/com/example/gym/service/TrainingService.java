@@ -6,12 +6,14 @@ import com.example.gym.entity.Trainee;
 import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
 import com.example.gym.entity.TrainingType;
+import com.example.gym.exception.NotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
 public class TrainingService {
@@ -29,28 +31,30 @@ public class TrainingService {
 
     @Transactional
     public Training addTraining(String traineeUsername, String traineePassword, String trainerUsername,
-                                String name, LocalDate date, String trainingTypeName, int duration) {
+                                String name, LocalDate date, int duration) {
         String trainingName = Validation.requireNotBlank(name, "Training name");
         Validation.requireNotNull(date, "Training date");
-        String typeName = Validation.requireNotBlank(trainingTypeName, "Training type");
         String trainerName = Validation.requireNotBlank(trainerUsername, "Trainer username");
         Validation.requirePositive(duration, "Training duration");
 
         Trainee trainee = traineeService.authenticate(traineeUsername, traineePassword);
         Trainer trainer = trainerDao.findByUsername(trainerName)
-                .orElseThrow(() -> new IllegalArgumentException("Trainer not found: " + trainerName));
-        TrainingType type = trainingDao.findTrainingType(typeName)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown training type: " + typeName));
+                .orElseThrow(() -> new NotFoundException("Trainer not found: " + trainerName));
 
         Training training = new Training();
         training.setTrainee(trainee);
         training.setTrainer(trainer);
         training.setName(trainingName);
         training.setDate(date);
-        training.setTrainingType(type);
+        training.setTrainingType(trainer.getSpecialization());
         training.setDuration(duration);
 
         log.info("Adding training {} for trainee {} with trainer {}", trainingName, traineeUsername, trainerName);
         return trainingDao.save(training);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TrainingType> getTrainingTypes() {
+        return trainingDao.findAllTrainingTypes();
     }
 }

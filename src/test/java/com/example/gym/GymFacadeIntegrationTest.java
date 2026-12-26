@@ -1,21 +1,26 @@
 package com.example.gym;
 
-import com.example.gym.config.AppConfig;
 import com.example.gym.entity.Trainee;
 import com.example.gym.entity.Trainer;
+import com.example.gym.entity.TrainingType;
+import com.example.gym.exception.AuthenticationFailedException;
+import com.example.gym.exception.ConflictException;
+import com.example.gym.exception.NotFoundException;
 import com.example.gym.facade.GymFacade;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringJUnitConfig(AppConfig.class)
+@SpringBootTest
 @TestPropertySource(properties = {
         "db.url=jdbc:h2:mem:gymtest;DB_CLOSE_DELAY=-1",
         "db.username=sa",
@@ -56,15 +61,27 @@ class GymFacadeIntegrationTest {
     }
 
     @Test
-    void loginMatchesOnlyWithCorrectPassword() {
+    void loginAcceptsOnlyValidCredentials() {
         Trainer trainer = facade.registerTrainer("Login", "Check", "fitness");
         String username = trainer.getUser().getUsername();
         String password = trainer.getUser().getPassword();
 
-        assertTrue(facade.matchTrainerCredentials(username, password));
-        assertFalse(facade.matchTrainerCredentials(username, "wrong"));
-        assertFalse(facade.matchTrainerCredentials("Nobody.Here", password));
-        assertThrows(SecurityException.class, () -> facade.getTrainerProfile(username, "wrong"));
+        assertDoesNotThrow(() -> facade.login(username, password));
+        assertThrows(AuthenticationFailedException.class, () -> facade.login(username, "wrong"));
+        assertThrows(AuthenticationFailedException.class, () -> facade.login("Nobody.Here", password));
+    }
+
+    @Test
+    void profileEndpointsRejectUsersOfTheOtherKind() {
+        Trainer trainer = facade.registerTrainer("Role", "Coach", "yoga");
+        Trainee trainee = facade.registerTrainee("Role", "Student", null, null);
+        String trainerUser = trainer.getUser().getUsername();
+        String trainerPass = trainer.getUser().getPassword();
+        String traineeUser = trainee.getUser().getUsername();
+        String traineePass = trainee.getUser().getPassword();
+
+        assertThrows(NotFoundException.class, () -> facade.getTraineeProfile(trainerUser, trainerPass));
+        assertThrows(NotFoundException.class, () -> facade.getTrainerProfile(traineeUser, traineePass));
     }
 
     @Test
@@ -73,10 +90,10 @@ class GymFacadeIntegrationTest {
         String username = trainee.getUser().getUsername();
         String oldPassword = trainee.getUser().getPassword();
 
-        facade.changeTraineePassword(username, oldPassword, "brandNew123");
+        facade.changePassword(username, oldPassword, "brandNew123");
 
-        assertFalse(facade.matchTraineeCredentials(username, oldPassword));
-        assertTrue(facade.matchTraineeCredentials(username, "brandNew123"));
+        assertThrows(AuthenticationFailedException.class, () -> facade.login(username, oldPassword));
+        assertDoesNotThrow(() -> facade.login(username, "brandNew123"));
     }
 
     @Test
@@ -85,12 +102,14 @@ class GymFacadeIntegrationTest {
         Trainer trainer = facade.registerTrainer("Update", "Trainer", "yoga");
 
         Trainee updatedTrainee = facade.updateTrainee(trainee.getUser().getUsername(),
-                trainee.getUser().getPassword(), "Updated", "Person", LocalDate.of(2000, 1, 1), "New Street 5");
+                trainee.getUser().getPassword(), "Updated", "Person", LocalDate.of(2000, 1, 1),
+                "New Street 5", false);
         Trainer updatedTrainer = facade.updateTrainer(trainer.getUser().getUsername(),
-                trainer.getUser().getPassword(), "Changed", "Coach");
+                trainer.getUser().getPassword(), "Changed", "Coach", true);
 
         assertEquals("Updated", updatedTrainee.getUser().getFirstName());
         assertEquals("New Street 5", updatedTrainee.getAddress());
+        assertFalse(updatedTrainee.getUser().isActive());
         assertEquals("Changed", updatedTrainer.getUser().getFirstName());
         assertEquals("yoga", updatedTrainer.getSpecialization().getName());
     }
@@ -98,16 +117,14 @@ class GymFacadeIntegrationTest {
     @Test
     void activationIsNotIdempotent() {
         Trainee trainee = facade.registerTrainee("Toggle", "Trainee", null, null);
-        Trainer trainer = facade.registerTrainer("Toggle", "Trainer", "yoga");
-        String traineeUser = trainee.getUser().getUsername();
-        String traineePass = trainee.getUser().getPassword();
-        String trainerUser = trainer.getUser().getUsername();
-        String trainerPass = trainer.getUser().getPassword();
+        String username = trainee.getUser().getUsername();
+        String password = trainee.getUser().getPassword();
 
-        assertFalse(facade.toggleTraineeActive(traineeUser, traineePass));
-        assertTrue(facade.toggleTraineeActive(traineeUser, traineePass));
-        assertFalse(facade.toggleTrainerActive(trainerUser, trainerPass));
-        assertTrue(facade.toggleTrainerActive(trainerUser, trainerPass));
+        facade.changeActiveStatus(username, password, false);
+        assertThrows(ConflictException.class, () -> facade.changeActiveStatus(username, password, false));
+
+        facade.changeActiveStatus(username, password, true);
+        assertThrows(ConflictException.class, () -> facade.changeActiveStatus(username, password, true));
     }
 
     @Test
@@ -128,9 +145,9 @@ class GymFacadeIntegrationTest {
         assertEquals(1, facade.getTrainerProfile(trainerUser, trainerPass).getTrainees().size());
 
         facade.addTraining(traineeUser, traineePass, trainerUser, "Morning Yoga",
-                LocalDate.of(2026, 12, 1), "yoga", 60);
+                LocalDate.of(2026, 12, 1), 60);
         facade.addTraining(traineeUser, traineePass, trainerUser, "Evening Yoga",
-                LocalDate.of(2026, 12, 10), "yoga", 45);
+                LocalDate.of(2026, 12, 10), 45);
 
         LocalDate middle = LocalDate.of(2026, 12, 5);
         assertEquals(2, facade.getTraineeTrainings(traineeUser, traineePass, null, null, null, null).size());
@@ -153,22 +170,23 @@ class GymFacadeIntegrationTest {
     }
 
     @Test
-    void addTrainingValidatesInput() {
-        Trainer trainer = facade.registerTrainer("Valid", "Coach", "yoga");
+    void addTrainingUsesTrainerSpecializationAndValidatesInput() {
+        Trainer trainer = facade.registerTrainer("Valid", "Coach", "fitness");
         Trainee trainee = facade.registerTrainee("Valid", "Student", null, null);
         String trainerUser = trainer.getUser().getUsername();
         String traineeUser = trainee.getUser().getUsername();
         String traineePass = trainee.getUser().getPassword();
         LocalDate date = LocalDate.of(2026, 12, 1);
 
+        facade.addTraining(traineeUser, traineePass, trainerUser, "Fitness Basics", date, 45);
+
+        assertEquals(1, facade.getTraineeTrainings(traineeUser, traineePass, null, null, null, "fitness").size());
+        assertThrows(NotFoundException.class,
+                () -> facade.addTraining(traineeUser, traineePass, "Ghost.Trainer", "Yoga", date, 60));
         assertThrows(IllegalArgumentException.class,
-                () -> facade.addTraining(traineeUser, traineePass, "Ghost.Trainer", "Yoga", date, "yoga", 60));
-        assertThrows(IllegalArgumentException.class,
-                () -> facade.addTraining(traineeUser, traineePass, trainerUser, "Boxing", date, "boxing", 60));
-        assertThrows(IllegalArgumentException.class,
-                () -> facade.addTraining(traineeUser, traineePass, trainerUser, "Yoga", date, "yoga", 0));
-        assertThrows(SecurityException.class,
-                () -> facade.addTraining(traineeUser, "wrong", trainerUser, "Yoga", date, "yoga", 60));
+                () -> facade.addTraining(traineeUser, traineePass, trainerUser, "Yoga", date, 0));
+        assertThrows(AuthenticationFailedException.class,
+                () -> facade.addTraining(traineeUser, "wrong", trainerUser, "Yoga", date, 60));
     }
 
     @Test
@@ -181,13 +199,23 @@ class GymFacadeIntegrationTest {
         String traineePass = trainee.getUser().getPassword();
 
         facade.updateTraineeTrainers(traineeUser, traineePass, List.of(trainerUser));
-        facade.addTraining(traineeUser, traineePass, trainerUser, "Yoga", LocalDate.of(2026, 12, 1), "yoga", 60);
+        facade.addTraining(traineeUser, traineePass, trainerUser, "Yoga", LocalDate.of(2026, 12, 1), 60);
         assertEquals(1, facade.getTrainerTrainings(trainerUser, trainerPass, null, null, null).size());
 
         facade.deleteTrainee(traineeUser, traineePass);
 
-        assertFalse(facade.matchTraineeCredentials(traineeUser, traineePass));
+        assertThrows(AuthenticationFailedException.class, () -> facade.login(traineeUser, traineePass));
         assertEquals(0, facade.getTrainerTrainings(trainerUser, trainerPass, null, null, null).size());
-        assertTrue(facade.matchTrainerCredentials(trainerUser, trainerPass));
+        assertDoesNotThrow(() -> facade.login(trainerUser, trainerPass));
+    }
+
+    @Test
+    void trainingTypesAreTheConstantList() {
+        Set<String> names = new HashSet<>();
+        for (TrainingType type : facade.getTrainingTypes()) {
+            names.add(type.getName());
+        }
+
+        assertEquals(Set.of("fitness", "yoga", "Zumba", "stretching", "resistance"), names);
     }
 }

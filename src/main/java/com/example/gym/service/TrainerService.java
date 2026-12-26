@@ -6,6 +6,7 @@ import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
 import com.example.gym.entity.TrainingType;
 import com.example.gym.entity.User;
+import com.example.gym.exception.NotFoundException;
 import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,11 +22,14 @@ public class TrainerService {
 
     private final TrainerDao trainerDao;
     private final TrainingDao trainingDao;
+    private final UserService userService;
     private final CredentialsGenerator generator;
 
-    public TrainerService(TrainerDao trainerDao, TrainingDao trainingDao, CredentialsGenerator generator) {
+    public TrainerService(TrainerDao trainerDao, TrainingDao trainingDao,
+                          UserService userService, CredentialsGenerator generator) {
         this.trainerDao = trainerDao;
         this.trainingDao = trainingDao;
+        this.userService = userService;
         this.generator = generator;
     }
 
@@ -54,21 +58,10 @@ public class TrainerService {
     }
 
     @Transactional(readOnly = true)
-    public boolean matchCredentials(String username, String password) {
-        return trainerDao.findByUsername(username)
-                .filter(trainer -> trainer.getUser().getPassword().equals(password))
-                .isPresent();
-    }
-
-    @Transactional(readOnly = true)
     public Trainer authenticate(String username, String password) {
-        log.debug("Authenticating trainer {}", username);
+        userService.authenticate(username, password);
         return trainerDao.findByUsername(username)
-                .filter(trainer -> trainer.getUser().getPassword().equals(password))
-                .orElseThrow(() -> {
-                    log.warn("Failed trainer authentication for {}", username);
-                    return new SecurityException("Invalid username or password");
-                });
+                .orElseThrow(() -> new NotFoundException("Trainer not found: " + username));
     }
 
     @Transactional(readOnly = true)
@@ -79,21 +72,15 @@ public class TrainerService {
     }
 
     @Transactional
-    public void changePassword(String username, String oldPassword, String newPassword) {
-        Validation.requireNotBlank(newPassword, "New password");
-        Trainer trainer = authenticate(username, oldPassword);
-        trainer.getUser().setPassword(newPassword);
-        log.info("Changed password of trainer {}", username);
-    }
-
-    @Transactional
-    public Trainer update(String username, String password, String firstName, String lastName) {
+    public Trainer update(String username, String password, String firstName, String lastName, boolean active) {
         String first = Validation.requireNotBlank(firstName, "First name");
         String last = Validation.requireNotBlank(lastName, "Last name");
         Trainer trainer = authenticate(username, password);
 
-        trainer.getUser().setFirstName(first);
-        trainer.getUser().setLastName(last);
+        User user = trainer.getUser();
+        user.setFirstName(first);
+        user.setLastName(last);
+        user.setActive(active);
 
         Trainer updated = trainerDao.update(trainer);
         Hibernate.initialize(updated.getTrainees());
@@ -101,21 +88,11 @@ public class TrainerService {
         return updated;
     }
 
-    @Transactional
-    public boolean toggleActive(String username, String password) {
-        Trainer trainer = authenticate(username, password);
-        User user = trainer.getUser();
-        user.setActive(!user.isActive());
-        log.info("Trainer {} is now {}", username, user.isActive() ? "active" : "inactive");
-        return user.isActive();
-    }
-
     @Transactional(readOnly = true)
     public List<Training> getTrainings(String username, String password, LocalDate fromDate,
                                        LocalDate toDate, String traineeName) {
         Validation.requireValidPeriod(fromDate, toDate);
         authenticate(username, password);
-        log.debug("Searching trainings of trainer {} from {} to {}", username, fromDate, toDate);
         return trainingDao.findByTrainer(username, fromDate, toDate, Validation.blankToNull(traineeName));
     }
 }

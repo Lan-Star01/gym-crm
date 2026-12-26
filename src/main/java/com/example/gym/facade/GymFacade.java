@@ -3,9 +3,11 @@ package com.example.gym.facade;
 import com.example.gym.entity.Trainee;
 import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
+import com.example.gym.entity.TrainingType;
 import com.example.gym.service.TraineeService;
 import com.example.gym.service.TrainerService;
 import com.example.gym.service.TrainingService;
+import com.example.gym.service.UserService;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -17,13 +19,14 @@ public class GymFacade {
     private final TraineeService traineeService;
     private final TrainerService trainerService;
     private final TrainingService trainingService;
+    private final UserService userService;
 
-    public GymFacade(TraineeService traineeService,
-                     TrainerService trainerService,
-                     TrainingService trainingService) {
+    public GymFacade(TraineeService traineeService, TrainerService trainerService,
+                     TrainingService trainingService, UserService userService) {
         this.traineeService = traineeService;
         this.trainerService = trainerService;
         this.trainingService = trainingService;
+        this.userService = userService;
     }
 
     public Trainee registerTrainee(String firstName, String lastName, LocalDate dateOfBirth, String address) {
@@ -34,12 +37,16 @@ public class GymFacade {
         return trainerService.create(firstName, lastName, specialization);
     }
 
-    public boolean matchTraineeCredentials(String username, String password) {
-        return traineeService.matchCredentials(username, password);
+    public void login(String username, String password) {
+        userService.authenticate(username, password);
     }
 
-    public boolean matchTrainerCredentials(String username, String password) {
-        return trainerService.matchCredentials(username, password);
+    public void changePassword(String username, String oldPassword, String newPassword) {
+        userService.changePassword(username, oldPassword, newPassword);
+    }
+
+    public void changeActiveStatus(String username, String password, boolean active) {
+        userService.changeActiveStatus(username, password, active);
     }
 
     public Trainee getTraineeProfile(String username, String password) {
@@ -50,29 +57,14 @@ public class GymFacade {
         return trainerService.getProfile(username, password);
     }
 
-    public void changeTraineePassword(String username, String oldPassword, String newPassword) {
-        traineeService.changePassword(username, oldPassword, newPassword);
-    }
-
-    public void changeTrainerPassword(String username, String oldPassword, String newPassword) {
-        trainerService.changePassword(username, oldPassword, newPassword);
-    }
-
     public Trainee updateTrainee(String username, String password, String firstName, String lastName,
-                                 LocalDate dateOfBirth, String address) {
-        return traineeService.update(username, password, firstName, lastName, dateOfBirth, address);
+                                 LocalDate dateOfBirth, String address, boolean active) {
+        return traineeService.update(username, password, firstName, lastName, dateOfBirth, address, active);
     }
 
-    public Trainer updateTrainer(String username, String password, String firstName, String lastName) {
-        return trainerService.update(username, password, firstName, lastName);
-    }
-
-    public boolean toggleTraineeActive(String username, String password) {
-        return traineeService.toggleActive(username, password);
-    }
-
-    public boolean toggleTrainerActive(String username, String password) {
-        return trainerService.toggleActive(username, password);
+    public Trainer updateTrainer(String username, String password, String firstName, String lastName,
+                                 boolean active) {
+        return trainerService.update(username, password, firstName, lastName, active);
     }
 
     public void deleteTrainee(String username, String password) {
@@ -90,9 +82,9 @@ public class GymFacade {
     }
 
     public Training addTraining(String traineeUsername, String traineePassword, String trainerUsername,
-                                String name, LocalDate date, String trainingType, int duration) {
+                                String name, LocalDate date, int duration) {
         return trainingService.addTraining(traineeUsername, traineePassword, trainerUsername,
-                name, date, trainingType, duration);
+                name, date, duration);
     }
 
     public List<Trainer> getUnassignedTrainers(String username, String password) {
@@ -101,5 +93,9 @@ public class GymFacade {
 
     public Set<Trainer> updateTraineeTrainers(String username, String password, List<String> trainerUsernames) {
         return traineeService.updateTrainers(username, password, trainerUsernames);
+    }
+
+    public List<TrainingType> getTrainingTypes() {
+        return trainingService.getTrainingTypes();
     }
 }

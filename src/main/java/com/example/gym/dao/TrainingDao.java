@@ -109,4 +109,10 @@ public class TrainingDao {
         }
         return query.getResultList();
     }
+
+    public List<TrainingType> findAllTrainingTypes() {
+        return sessionFactory.getCurrentSession()
+                .createSelectionQuery("from TrainingType t order by t.id", TrainingType.class)
+                .getResultList();
+    }
 }

@@ -7,6 +7,8 @@ import com.example.gym.entity.Trainee;
 import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
 import com.example.gym.entity.User;
+import com.example.gym.exception.AuthenticationFailedException;
+import com.example.gym.exception.NotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,14 +36,15 @@ class TraineeServiceTest {
     @Mock
     private TrainingDao trainingDao;
     @Mock
+    private UserService userService;
+    @Mock
     private CredentialsGenerator generator;
     @InjectMocks
     private TraineeService service;
 
-    private Trainee trainee(String username, String password) {
+    private Trainee trainee(String username) {
         User user = new User();
         user.setUsername(username);
-        user.setPassword(password);
         user.setActive(true);
         Trainee trainee = new Trainee();
         trainee.setUser(user);
@@ -76,75 +80,62 @@ class TraineeServiceTest {
     }
 
     @Test
-    void matchCredentialsIsTrueOnlyForCorrectPassword() {
-        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee("john", "secret")));
+    void authenticateReturnsTraineeForValidCredentials() {
+        Trainee trainee = trainee("john");
+        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee));
 
-        assertTrue(service.matchCredentials("john", "secret"));
-        assertFalse(service.matchCredentials("john", "wrong"));
+        assertSame(trainee, service.authenticate("john", "secret"));
+        verify(userService).authenticate("john", "secret");
     }
 
     @Test
-    void authenticateRejectsWrongPassword() {
-        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee("john", "secret")));
+    void authenticateRejectsInvalidCredentials() {
+        when(userService.authenticate("john", "wrong")).thenThrow(new AuthenticationFailedException("Invalid"));
 
-        assertThrows(SecurityException.class, () -> service.authenticate("john", "wrong"));
+        assertThrows(AuthenticationFailedException.class, () -> service.authenticate("john", "wrong"));
+        verifyNoInteractions(traineeDao);
     }
 
     @Test
-    void authenticateRejectsUnknownUser() {
-        when(traineeDao.findByUsername("ghost")).thenReturn(Optional.empty());
+    void authenticateFailsWhenUserIsNotATrainee() {
+        when(traineeDao.findByUsername("mike")).thenReturn(Optional.empty());
 
-        assertThrows(SecurityException.class, () -> service.authenticate("ghost", "secret"));
+        assertThrows(NotFoundException.class, () -> service.authenticate("mike", "secret"));
     }
 
     @Test
-    void getProfileReturnsTraineeAfterLogin() {
-        Trainee trainee = trainee("john", "secret");
+    void getProfileReturnsTrainee() {
+        Trainee trainee = trainee("john");
         when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee));
 
         assertSame(trainee, service.getProfile("john", "secret"));
     }
 
     @Test
-    void changePasswordStoresNewPassword() {
-        Trainee trainee = trainee("john", "secret");
-        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee));
-
-        service.changePassword("john", "secret", "newSecret");
-
-        assertEquals("newSecret", trainee.getUser().getPassword());
-    }
-
-    @Test
-    void changePasswordRejectsBlankPassword() {
-        assertThrows(IllegalArgumentException.class, () -> service.changePassword("john", "secret", " "));
-    }
-
-    @Test
-    void updateChangesProfileFields() {
-        Trainee trainee = trainee("john", "secret");
+    void updateChangesProfileFieldsAndActiveFlag() {
+        Trainee trainee = trainee("john");
         when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee));
         when(traineeDao.update(trainee)).thenReturn(trainee);
 
-        Trainee updated = service.update("john", "secret", "Johnny", "Smith", LocalDate.of(1991, 2, 3), "New Street");
+        Trainee updated = service.update("john", "secret", "Johnny", "Smith",
+                LocalDate.of(1991, 2, 3), "New Street", false);
 
         assertEquals("Johnny", updated.getUser().getFirstName());
         assertEquals("Smith", updated.getUser().getLastName());
         assertEquals("New Street", updated.getAddress());
+        assertEquals(LocalDate.of(1991, 2, 3), updated.getDateOfBirth());
+        assertFalse(updated.getUser().isActive());
     }
 
     @Test
-    void toggleActiveSwitchesStateOnEveryCall() {
-        Trainee trainee = trainee("john", "secret");
-        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee));
-
-        assertFalse(service.toggleActive("john", "secret"));
-        assertTrue(service.toggleActive("john", "secret"));
+    void updateRequiresFirstName() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.update("john", "secret", " ", "Smith", null, null, true));
     }
 
     @Test
     void deleteRemovesTrainee() {
-        Trainee trainee = trainee("john", "secret");
+        Trainee trainee = trainee("john");
         when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee));
 
         service.delete("john", "secret");
@@ -153,10 +144,10 @@ class TraineeServiceTest {
     }
 
     @Test
-    void deleteWithWrongPasswordKeepsTrainee() {
-        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee("john", "secret")));
+    void deleteWithInvalidCredentialsKeepsTrainee() {
+        when(userService.authenticate("john", "wrong")).thenThrow(new AuthenticationFailedException("Invalid"));
 
-        assertThrows(SecurityException.class, () -> service.delete("john", "wrong"));
+        assertThrows(AuthenticationFailedException.class, () -> service.delete("john", "wrong"));
         verify(traineeDao, never()).delete(any());
     }
 
@@ -173,7 +164,7 @@ class TraineeServiceTest {
     void getTrainingsPassesCriteriaToDao() {
         LocalDate from = LocalDate.of(2026, 12, 1);
         LocalDate to = LocalDate.of(2026, 12, 31);
-        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee("john", "secret")));
+        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee("john")));
         when(trainingDao.findByTrainee("john", from, to, "Mike", "yoga")).thenReturn(List.of(new Training()));
 
         List<Training> result = service.getTrainings("john", "secret", from, to, " Mike ", "yoga");
@@ -186,7 +177,7 @@ class TraineeServiceTest {
     @Test
     void getUnassignedTrainersReturnsDaoResult() {
         List<Trainer> trainers = List.of(trainer("mike"));
-        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee("john", "secret")));
+        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee("john")));
         when(trainerDao.findActiveNotAssignedToTrainee("john")).thenReturn(trainers);
 
         assertEquals(trainers, service.getUnassignedTrainers("john", "secret"));
@@ -194,7 +185,7 @@ class TraineeServiceTest {
 
     @Test
     void updateTrainersReplacesTrainersList() {
-        Trainee trainee = trainee("john", "secret");
+        Trainee trainee = trainee("john");
         trainee.getTrainers().add(trainer("old"));
         Trainer newTrainer = trainer("mike");
         when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee));
@@ -208,10 +199,15 @@ class TraineeServiceTest {
 
     @Test
     void updateTrainersRejectsUnknownTrainer() {
-        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee("john", "secret")));
+        when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee("john")));
         when(trainerDao.findAllByUsernames(Set.of("ghost"))).thenReturn(List.of());
 
-        assertThrows(IllegalArgumentException.class,
+        assertThrows(NotFoundException.class,
                 () -> service.updateTrainers("john", "secret", List.of("ghost")));
+    }
+
+    @Test
+    void updateTrainersRequiresTheList() {
+        assertThrows(IllegalArgumentException.class, () -> service.updateTrainers("john", "secret", null));
     }
 }
