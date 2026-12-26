@@ -6,7 +6,7 @@ import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
 import com.example.gym.entity.TrainingType;
 import com.example.gym.entity.User;
-import com.example.gym.exception.NotFoundException;
+import java.util.NoSuchElementException;
 import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,7 +61,7 @@ public class TrainerService {
     public Trainer authenticate(String username, String password) {
         userService.authenticate(username, password);
         return trainerDao.findByUsername(username)
-                .orElseThrow(() -> new NotFoundException("Trainer not found: " + username));
+                .orElseThrow(() -> new NoSuchElementException("Trainer not found: " + username));
     }
 
     @Transactional(readOnly = true)

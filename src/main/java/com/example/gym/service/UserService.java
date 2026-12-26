@@ -2,8 +2,6 @@ package com.example.gym.service;
 
 import com.example.gym.dao.UserDao;
 import com.example.gym.entity.User;
-import com.example.gym.exception.AuthenticationFailedException;
-import com.example.gym.exception.ConflictException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -26,7 +24,7 @@ public class UserService {
                 .filter(user -> user.getPassword().equals(password))
                 .orElseThrow(() -> {
                     log.warn("Failed authentication for user {}", username);
-                    return new AuthenticationFailedException("Invalid username or password");
+                    return new SecurityException("Invalid username or password");
                 });
     }
 
@@ -43,7 +41,7 @@ public class UserService {
         User user = authenticate(username, password);
         if (user.isActive() == active) {
             log.warn("User {} is already {}", username, active ? "active" : "inactive");
-            throw new ConflictException("User is already " + (active ? "active" : "inactive"));
+            throw new IllegalStateException("User is already " + (active ? "active" : "inactive"));
         }
         user.setActive(active);
         log.info("User {} is now {}", username, active ? "active" : "inactive");

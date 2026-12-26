@@ -6,7 +6,7 @@ import com.example.gym.entity.Trainee;
 import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
 import com.example.gym.entity.TrainingType;
-import com.example.gym.exception.NotFoundException;
+import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -61,7 +61,7 @@ class TrainingServiceTest {
         when(traineeService.authenticate("anna", "secret")).thenReturn(new Trainee());
         when(trainerDao.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        assertThrows(NotFoundException.class, () ->
+        assertThrows(NoSuchElementException.class, () ->
                 service.addTraining("anna", "secret", "ghost", "Yoga", LocalDate.now(), 60));
         verify(trainingDao, never()).save(any());
     }

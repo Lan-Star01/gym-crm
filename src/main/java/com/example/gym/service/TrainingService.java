@@ -6,7 +6,7 @@ import com.example.gym.entity.Trainee;
 import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
 import com.example.gym.entity.TrainingType;
-import com.example.gym.exception.NotFoundException;
+import java.util.NoSuchElementException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -39,7 +39,7 @@ public class TrainingService {
 
         Trainee trainee = traineeService.authenticate(traineeUsername, traineePassword);
         Trainer trainer = trainerDao.findByUsername(trainerName)
-                .orElseThrow(() -> new NotFoundException("Trainer not found: " + trainerName));
+                .orElseThrow(() -> new NoSuchElementException("Trainer not found: " + trainerName));
 
         Training training = new Training();
         training.setTrainee(trainee);

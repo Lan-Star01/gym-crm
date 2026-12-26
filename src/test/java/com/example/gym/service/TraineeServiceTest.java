@@ -7,8 +7,7 @@ import com.example.gym.entity.Trainee;
 import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
 import com.example.gym.entity.User;
-import com.example.gym.exception.AuthenticationFailedException;
-import com.example.gym.exception.NotFoundException;
+import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -90,9 +89,9 @@ class TraineeServiceTest {
 
     @Test
     void authenticateRejectsInvalidCredentials() {
-        when(userService.authenticate("john", "wrong")).thenThrow(new AuthenticationFailedException("Invalid"));
+        when(userService.authenticate("john", "wrong")).thenThrow(new SecurityException("Invalid"));
 
-        assertThrows(AuthenticationFailedException.class, () -> service.authenticate("john", "wrong"));
+        assertThrows(SecurityException.class, () -> service.authenticate("john", "wrong"));
         verifyNoInteractions(traineeDao);
     }
 
@@ -100,7 +99,7 @@ class TraineeServiceTest {
     void authenticateFailsWhenUserIsNotATrainee() {
         when(traineeDao.findByUsername("mike")).thenReturn(Optional.empty());
 
-        assertThrows(NotFoundException.class, () -> service.authenticate("mike", "secret"));
+        assertThrows(NoSuchElementException.class, () -> service.authenticate("mike", "secret"));
     }
 
     @Test
@@ -145,9 +144,9 @@ class TraineeServiceTest {
 
     @Test
     void deleteWithInvalidCredentialsKeepsTrainee() {
-        when(userService.authenticate("john", "wrong")).thenThrow(new AuthenticationFailedException("Invalid"));
+        when(userService.authenticate("john", "wrong")).thenThrow(new SecurityException("Invalid"));
 
-        assertThrows(AuthenticationFailedException.class, () -> service.delete("john", "wrong"));
+        assertThrows(SecurityException.class, () -> service.delete("john", "wrong"));
         verify(traineeDao, never()).delete(any());
     }
 
@@ -202,7 +201,7 @@ class TraineeServiceTest {
         when(traineeDao.findByUsername("john")).thenReturn(Optional.of(trainee("john")));
         when(trainerDao.findAllByUsernames(Set.of("ghost"))).thenReturn(List.of());
 
-        assertThrows(NotFoundException.class,
+        assertThrows(NoSuchElementException.class,
                 () -> service.updateTrainers("john", "secret", List.of("ghost")));
     }
 

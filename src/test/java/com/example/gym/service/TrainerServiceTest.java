@@ -6,8 +6,7 @@ import com.example.gym.entity.Trainer;
 import com.example.gym.entity.Training;
 import com.example.gym.entity.TrainingType;
 import com.example.gym.entity.User;
-import com.example.gym.exception.AuthenticationFailedException;
-import com.example.gym.exception.NotFoundException;
+import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -88,9 +87,9 @@ class TrainerServiceTest {
 
     @Test
     void authenticateRejectsInvalidCredentials() {
-        when(userService.authenticate("mike", "wrong")).thenThrow(new AuthenticationFailedException("Invalid"));
+        when(userService.authenticate("mike", "wrong")).thenThrow(new SecurityException("Invalid"));
 
-        assertThrows(AuthenticationFailedException.class, () -> service.authenticate("mike", "wrong"));
+        assertThrows(SecurityException.class, () -> service.authenticate("mike", "wrong"));
         verifyNoInteractions(trainerDao);
     }
 
@@ -98,7 +97,7 @@ class TrainerServiceTest {
     void authenticateFailsWhenUserIsNotATrainer() {
         when(trainerDao.findByUsername("john")).thenReturn(Optional.empty());
 
-        assertThrows(NotFoundException.class, () -> service.authenticate("john", "secret"));
+        assertThrows(NoSuchElementException.class, () -> service.authenticate("john", "secret"));
     }
 
     @Test

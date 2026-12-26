@@ -3,9 +3,7 @@ package com.example.gym;
 import com.example.gym.entity.Trainee;
 import com.example.gym.entity.Trainer;
 import com.example.gym.entity.TrainingType;
-import com.example.gym.exception.AuthenticationFailedException;
-import com.example.gym.exception.ConflictException;
-import com.example.gym.exception.NotFoundException;
+import java.util.NoSuchElementException;
 import com.example.gym.facade.GymFacade;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,8 +65,8 @@ class GymFacadeIntegrationTest {
         String password = trainer.getUser().getPassword();
 
         assertDoesNotThrow(() -> facade.login(username, password));
-        assertThrows(AuthenticationFailedException.class, () -> facade.login(username, "wrong"));
-        assertThrows(AuthenticationFailedException.class, () -> facade.login("Nobody.Here", password));
+        assertThrows(SecurityException.class, () -> facade.login(username, "wrong"));
+        assertThrows(SecurityException.class, () -> facade.login("Nobody.Here", password));
     }
 
     @Test
@@ -80,8 +78,8 @@ class GymFacadeIntegrationTest {
         String traineeUser = trainee.getUser().getUsername();
         String traineePass = trainee.getUser().getPassword();
 
-        assertThrows(NotFoundException.class, () -> facade.getTraineeProfile(trainerUser, trainerPass));
-        assertThrows(NotFoundException.class, () -> facade.getTrainerProfile(traineeUser, traineePass));
+        assertThrows(NoSuchElementException.class, () -> facade.getTraineeProfile(trainerUser, trainerPass));
+        assertThrows(NoSuchElementException.class, () -> facade.getTrainerProfile(traineeUser, traineePass));
     }
 
     @Test
@@ -92,7 +90,7 @@ class GymFacadeIntegrationTest {
 
         facade.changePassword(username, oldPassword, "brandNew123");
 
-        assertThrows(AuthenticationFailedException.class, () -> facade.login(username, oldPassword));
+        assertThrows(SecurityException.class, () -> facade.login(username, oldPassword));
         assertDoesNotThrow(() -> facade.login(username, "brandNew123"));
     }
 
@@ -121,10 +119,10 @@ class GymFacadeIntegrationTest {
         String password = trainee.getUser().getPassword();
 
         facade.changeActiveStatus(username, password, false);
-        assertThrows(ConflictException.class, () -> facade.changeActiveStatus(username, password, false));
+        assertThrows(IllegalStateException.class, () -> facade.changeActiveStatus(username, password, false));
 
         facade.changeActiveStatus(username, password, true);
-        assertThrows(ConflictException.class, () -> facade.changeActiveStatus(username, password, true));
+        assertThrows(IllegalStateException.class, () -> facade.changeActiveStatus(username, password, true));
     }
 
     @Test
@@ -181,11 +179,11 @@ class GymFacadeIntegrationTest {
         facade.addTraining(traineeUser, traineePass, trainerUser, "Fitness Basics", date, 45);
 
         assertEquals(1, facade.getTraineeTrainings(traineeUser, traineePass, null, null, null, "fitness").size());
-        assertThrows(NotFoundException.class,
+        assertThrows(NoSuchElementException.class,
                 () -> facade.addTraining(traineeUser, traineePass, "Ghost.Trainer", "Yoga", date, 60));
         assertThrows(IllegalArgumentException.class,
                 () -> facade.addTraining(traineeUser, traineePass, trainerUser, "Yoga", date, 0));
-        assertThrows(AuthenticationFailedException.class,
+        assertThrows(SecurityException.class,
                 () -> facade.addTraining(traineeUser, "wrong", trainerUser, "Yoga", date, 60));
     }
 
@@ -204,7 +202,7 @@ class GymFacadeIntegrationTest {
 
         facade.deleteTrainee(traineeUser, traineePass);
 
-        assertThrows(AuthenticationFailedException.class, () -> facade.login(traineeUser, traineePass));
+        assertThrows(SecurityException.class, () -> facade.login(traineeUser, traineePass));
         assertEquals(0, facade.getTrainerTrainings(trainerUser, trainerPass, null, null, null).size());
         assertDoesNotThrow(() -> facade.login(trainerUser, trainerPass));
     }

@@ -2,8 +2,6 @@ package com.example.gym.service;
 
 import com.example.gym.dao.UserDao;
 import com.example.gym.entity.User;
-import com.example.gym.exception.AuthenticationFailedException;
-import com.example.gym.exception.ConflictException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -42,14 +40,14 @@ class UserServiceTest {
     void authenticateRejectsWrongPassword() {
         when(userDao.findByUsername("john")).thenReturn(Optional.of(user("john", "secret", true)));
 
-        assertThrows(AuthenticationFailedException.class, () -> service.authenticate("john", "wrong"));
+        assertThrows(SecurityException.class, () -> service.authenticate("john", "wrong"));
     }
 
     @Test
     void authenticateRejectsUnknownUser() {
         when(userDao.findByUsername("ghost")).thenReturn(Optional.empty());
 
-        assertThrows(AuthenticationFailedException.class, () -> service.authenticate("ghost", "secret"));
+        assertThrows(SecurityException.class, () -> service.authenticate("ghost", "secret"));
     }
 
     @Test
@@ -67,7 +65,7 @@ class UserServiceTest {
         User user = user("john", "secret", true);
         when(userDao.findByUsername("john")).thenReturn(Optional.of(user));
 
-        assertThrows(AuthenticationFailedException.class,
+        assertThrows(SecurityException.class,
                 () -> service.changePassword("john", "wrong", "newSecret"));
         assertEquals("secret", user.getPassword());
     }
@@ -102,7 +100,7 @@ class UserServiceTest {
         User user = user("john", "secret", true);
         when(userDao.findByUsername("john")).thenReturn(Optional.of(user));
 
-        assertThrows(ConflictException.class, () -> service.changeActiveStatus("john", "secret", true));
+        assertThrows(IllegalStateException.class, () -> service.changeActiveStatus("john", "secret", true));
         assertTrue(user.isActive());
     }
 }
