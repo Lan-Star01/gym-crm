@@ -1,0 +1,201 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-training-type
+      author: gym
+      changes:
+        - createTable:
+            tableName: training_type
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+  - changeSet:
+      id: 002-create-users
+      author: gym
+      changes:
+        - createTable:
+            tableName: users
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: first_name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: username
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: password
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_active
+                  type: boolean
+                  constraints:
+                    nullable: false
+  - changeSet:
+      id: 003-create-trainee
+      author: gym
+      changes:
+        - createTable:
+            tableName: trainee
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    unique: true
+                    foreignKeyName: fk_trainee_user
+                    referencedTableName: users
+                    referencedColumnNames: id
+              - column:
+                  name: date_of_birth
+                  type: date
+              - column:
+                  name: address
+                  type: varchar(255)
+  - changeSet:
+      id: 004-create-trainer
+      author: gym
+      changes:
+        - createTable:
+            tableName: trainer
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    unique: true
+                    foreignKeyName: fk_trainer_user
+                    referencedTableName: users
+                    referencedColumnNames: id
+              - column:
+                  name: specialization_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_trainer_specialization
+                    referencedTableName: training_type
+                    referencedColumnNames: id
+  - changeSet:
+      id: 005-create-trainee-trainer
+      author: gym
+      changes:
+        - createTable:
+            tableName: trainee_trainer
+            columns:
+              - column:
+                  name: trainee_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_trainee_trainer_trainee
+                    referencedTableName: trainee
+                    referencedColumnNames: id
+              - column:
+                  name: trainer_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_trainee_trainer_trainer
+                    referencedTableName: trainer
+                    referencedColumnNames: id
+        - addPrimaryKey:
+            tableName: trainee_trainer
+            columnNames: trainee_id, trainer_id
+            constraintName: pk_trainee_trainer
+  - changeSet:
+      id: 006-create-training
+      author: gym
+      changes:
+        - createTable:
+            tableName: training
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: trainee_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_training_trainee
+                    referencedTableName: trainee
+                    referencedColumnNames: id
+              - column:
+                  name: trainer_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_training_trainer
+                    referencedTableName: trainer
+                    referencedColumnNames: id
+              - column:
+                  name: training_name
+                  type: varchar(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: training_type_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_training_training_type
+                    referencedTableName: training_type
+                    referencedColumnNames: id
+              - column:
+                  name: training_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: training_duration
+                  type: integer
+                  constraints:
+                    nullable: false

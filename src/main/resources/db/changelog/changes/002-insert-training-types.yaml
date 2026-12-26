@@ -1,0 +1,35 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-insert-training-types
+      author: gym
+      changes:
+        - insert:
+            tableName: training_type
+            columns:
+              - column:
+                  name: name
+                  value: fitness
+        - insert:
+            tableName: training_type
+            columns:
+              - column:
+                  name: name
+                  value: yoga
+        - insert:
+            tableName: training_type
+            columns:
+              - column:
+                  name: name
+                  value: Zumba
+        - insert:
+            tableName: training_type
+            columns:
+              - column:
+                  name: name
+                  value: stretching
+        - insert:
+            tableName: training_type
+            columns:
+              - column:
+                  name: name
+                  value: resistance

@@ -8,6 +8,7 @@ import org.springframework.orm.jpa.hibernate.HibernateTransactionManager;
 import org.springframework.orm.jpa.hibernate.LocalSessionFactoryBean;
 import org.hibernate.SessionFactory;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.context.annotation.DependsOn;
 
 import javax.sql.DataSource;
 import java.util.Properties;
@@ -28,13 +29,14 @@ public class HibernateConfig {
     }
 
     @Bean
+    @DependsOn("liquibase")
     public LocalSessionFactoryBean sessionFactory(DataSource dataSource) {
         LocalSessionFactoryBean factory = new LocalSessionFactoryBean();
         factory.setDataSource(dataSource);
         factory.setPackagesToScan("com.example.gym.entity");
 
         Properties properties = new Properties();
-        properties.setProperty("hibernate.hbm2ddl.auto", "update");
+        properties.setProperty("hibernate.hbm2ddl.auto", "validate");
         properties.setProperty("hibernate.format_sql", "true");
         factory.setHibernateProperties(properties);
         return factory;
